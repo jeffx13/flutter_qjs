@@ -93,6 +93,24 @@ extension HandlePromises on JavascriptRuntime {
     JsEvalResult value, {
     Duration? timeout,
   }) async {
+    final promised = value.rawResult;
+    if (promised is Future) {
+      // QuickJS runs promise callbacks only when told to. The timer ends with
+      // the call, whichever way that ends.
+      final jobs = Timer.periodic(
+        const Duration(milliseconds: 20),
+        (_) => executePendingJob(),
+      );
+      try {
+        final result = await (timeout == null
+            ? promised
+            : promised.timeout(timeout));
+        return JsEvalResult("$result", promised);
+      } finally {
+        jobs.cancel();
+      }
+    }
+
     final completer = Completer<JsEvalResult>();
 
     if (timeout != null) {
@@ -106,37 +124,6 @@ extension HandlePromises on JavascriptRuntime {
     JsEvalResult value,
     Completer completer,
   ) async {
-    if (value.stringResult.contains('Instance of \'Future')) {
-      var completed = false;
-      Function? fnEvaluatePromise;
-      fnEvaluatePromise = () async {
-        this.executePendingJob();
-        if (!completed) {
-          await Future.delayed(
-            Duration(milliseconds: 20),
-            () => fnEvaluatePromise!.call(),
-          );
-        } else {
-          if (JavascriptRuntime.debugEnabled) {
-            print('Promise completed');
-          }
-        }
-      };
-      Future.delayed(
-        Duration(milliseconds: 20),
-        () => fnEvaluatePromise!.call(),
-      );
-
-      // Future.delayed(Duration(seconds: 1), () {
-      //   this.executePendingJob();
-      // });
-      return await (value.rawResult as Future<dynamic>).then((dynamic res) {
-        final resEval = JsEvalResult("$res", value.rawResult);
-        completer.complete(resEval);
-        completed = true;
-        return resEval;
-      });
-    }
     if (value.stringResult != '[object Promise]') return Future.value(value);
 
     final fnRegisterPromiseFunction = evaluate(REGISTER_PROMISE_FUNCTION);

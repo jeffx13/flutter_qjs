@@ -257,11 +257,13 @@ class QuickJsRuntime2 extends JavascriptRuntime {
 
   @override
   void dispose() {
+    JavascriptRuntime.channelFunctionsRegistered.remove(getEngineInstanceId());
     try {
       port.close(); // stop dispatch loop
       close(); // close engine
     } on JSError catch (e) {
-      print(e); // catch reference leak exception
+      // The functions evaluate() handed out, freed by now.
+      if (JavascriptRuntime.debugEnabled) print(e);
     }
   }
 

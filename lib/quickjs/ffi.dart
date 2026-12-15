@@ -418,6 +418,7 @@ void jsFreeRuntime(Pointer<JSRuntime> rt) {
     }
   }
   _jsFreeRuntime(rt);
+  runtimeOpaques.remove(rt);
   if (referenceleak.length > 0) {
     throw ('reference leak:\n    ADDR\tREF\tTYPE\tPROP\n' +
         referenceleak.join('\n'));

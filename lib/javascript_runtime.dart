@@ -159,6 +159,10 @@ abstract class JavascriptRuntime {
         String idx = args['timeoutIndex'];
 
         Timer(Duration(milliseconds: duration), () {
+          // Disposed meanwhile: evaluating would start a new engine.
+          if (!_channelFunctionsRegistered.containsKey(getEngineInstanceId())) {
+            return;
+          }
           evaluate("""
             __NATIVE_FLUTTER_JS__setTimeoutCallbacks[$idx].call();
             delete __NATIVE_FLUTTER_JS__setTimeoutCallbacks[$idx];
